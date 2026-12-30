@@ -23,7 +23,7 @@ class ListenService : Service() {
     @Volatile private var sensitivity = Sensitivity.NORMAL
     private var wake: PowerManager.WakeLock? = null
     private var player: MediaPlayer? = null
-    private var oldVolume = -1
+    private val volume by lazy { AlarmVolume(this) }
     private val main = Handler(Looper.getMainLooper())
     private val giveUp = Runnable { stopRing() }
 
@@ -86,10 +86,7 @@ class ListenService : Service() {
         if (Live.ringing.value || !alive) return
         Live.ringing.value = true
         val am = getSystemService(AudioManager::class.java)
-        runCatching {
-            oldVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
-            am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-        }
+        volume.set(store.volume)
         // A lost phone must be heard from the phone, not from connected headphones.
         val speaker = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
         player = play(store.uri(store.sound), speaker) ?: play(store.fallback, speaker)
@@ -125,7 +122,7 @@ class ListenService : Service() {
         main.removeCallbacks(giveUp)
         player?.let { runCatching { it.stop() }; it.release() }; player = null
         vibrator().cancel()
-        if (oldVolume >= 0) { runCatching { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, oldVolume, 0) }; oldVolume = -1 }
+        volume.restore()
         getSystemService(NotificationManager::class.java).cancel(2)
         Live.ringing.value = false
     }

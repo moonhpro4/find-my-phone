@@ -34,6 +34,13 @@ class ScreensTest {
         File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     @Test fun wordsSurviveStorage() { val w = store().words(); assertEquals("وين تلفوني", w[0].text); assertEquals(1.5f, w[0].prints[0][0][12]); store().removeWord(w[0].id); assertEquals(1, Store(ctx).words().size) }
+    @Test fun ringsAtChosenVolumeThenRestores() {
+        val am = ctx.getSystemService(android.media.AudioManager::class.java); val ch = android.media.AudioManager.STREAM_ALARM
+        val max = am.getStreamMaxVolume(ch); am.setStreamVolume(ch, 2, 0)
+        val a = AlarmVolume(ctx); a.set(100); assertEquals(max, am.getStreamVolume(ch)); a.set(50); assertEquals(Math.round(max / 2f), am.getStreamVolume(ch))
+        a.restore(); assertEquals(2, am.getStreamVolume(ch)); assertEquals(1, AlarmVolume.level(10, 7))
+        store().volume = 35; assertEquals(35, Store(ctx).volume)
+    }
     @Test fun newYearDates() {
         assertTrue(isNewYears(LocalDate.of(2026, 12, 30))); assertTrue(isNewYears(LocalDate.of(2027, 1, 3))); assertFalse(isNewYears(LocalDate.of(2027, 1, 4))); assertFalse(isNewYears(LocalDate.of(2027, 6, 1)))
     }

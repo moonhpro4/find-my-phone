@@ -1,6 +1,7 @@
 package com.findmyphone.app
 
 import android.content.Context
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -13,6 +14,18 @@ import java.util.UUID
 
 enum class Sound { DEFAULT, ANNOYING, BOTIM, JOHN, CUSTOM }
 
+/** Rings on the alarm channel at the chosen volume, then puts the user's alarm volume back. */
+class AlarmVolume(ctx: Context) {
+    private val am = ctx.getSystemService(AudioManager::class.java)
+    private var old = -1
+    fun set(percent: Int) { runCatching {
+        if (old < 0) old = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        am.setStreamVolume(AudioManager.STREAM_ALARM, level(percent, am.getStreamMaxVolume(AudioManager.STREAM_ALARM)), 0)
+    } }
+    fun restore() { if (old >= 0) runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, old, 0) }; old = -1 }
+    companion object { fun level(percent: Int, max: Int) = Math.round(max * percent / 100f).coerceIn(1, max) }
+}
+
 /** Everything the app remembers. Voiceprints and sounds stay in the app's private storage. */
 class Store(private val ctx: Context) {
     private val p = ctx.getSharedPreferences("app", Context.MODE_PRIVATE)
@@ -23,6 +36,8 @@ class Store(private val ctx: Context) {
     var enabled: Boolean get() = p.getBoolean("on", false); set(v) = p.edit().putBoolean("on", v).apply()
     var sound: Sound get() = Sound.valueOf(p.getString("sound", "DEFAULT")!!); set(v) = p.edit().putString("sound", v.name).apply()
     var sensitivity: Sensitivity get() = Sensitivity.valueOf(p.getString("sens", "NORMAL")!!); set(v) = p.edit().putString("sens", v.name).apply()
+    /** Ring volume in percent of the loudest the phone can go. */
+    var volume: Int get() = p.getInt("volume", 100); set(v) = p.edit().putInt("volume", v).apply()
     val customName: String? get() = p.getString("customName", null)?.takeIf { customFile.exists() }
 
     fun words(): List<WakeWord> {

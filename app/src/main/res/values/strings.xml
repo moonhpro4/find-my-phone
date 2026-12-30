@@ -63,4 +63,5 @@
     <string name="fix_perms">Some permissions are off, so listening may stop.</string>
     <string name="no_words">Add a word to start listening.</string>
     <string name="back">Back</string>
+    <string name="volume">Ring volume</string>
 </resources>

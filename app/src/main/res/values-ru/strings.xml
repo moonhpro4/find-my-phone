@@ -63,4 +63,5 @@
     <string name="fix_perms">Некоторые разрешения выключены, прослушивание может прерваться.</string>
     <string name="no_words">Добавьте слово, чтобы начать.</string>
     <string name="back">Назад</string>
+    <string name="volume">Громкость звонка</string>
 </resources>

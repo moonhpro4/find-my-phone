@@ -63,4 +63,5 @@
     <string name="fix_perms">कुछ अनुमतियाँ बंद हैं, सुनना रुक सकता है।</string>
     <string name="no_words">सुनना शुरू करने के लिए शब्द जोड़ें।</string>
     <string name="back">वापस</string>
+    <string name="volume">रिंग का वॉल्यूम</string>
 </resources>

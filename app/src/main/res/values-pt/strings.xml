@@ -63,4 +63,5 @@
     <string name="fix_perms">Faltam permissões e a escuta pode parar.</string>
     <string name="no_words">Adicione uma palavra para começar.</string>
     <string name="back">Voltar</string>
+    <string name="volume">Volume do toque</string>
 </resources>

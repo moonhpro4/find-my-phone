@@ -63,4 +63,5 @@
     <string name="fix_perms">Faltan permisos y la escucha podría detenerse.</string>
     <string name="no_words">Añade una palabra para empezar a escuchar.</string>
     <string name="back">Atrás</string>
+    <string name="volume">Volumen del tono</string>
 </resources>

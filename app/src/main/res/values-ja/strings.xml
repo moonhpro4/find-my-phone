@@ -63,4 +63,5 @@
     <string name="fix_perms">一部の権限がオフのため、待ち受けが止まることがあります。</string>
     <string name="no_words">合言葉を追加すると待ち受けを始めます。</string>
     <string name="back">戻る</string>
+    <string name="volume">着信音量</string>
 </resources>

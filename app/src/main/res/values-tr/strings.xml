@@ -63,4 +63,5 @@
     <string name="fix_perms">Bazı izinler kapalı, dinleme durabilir.</string>
     <string name="no_words">Dinlemek için bir kelime ekle.</string>
     <string name="back">Geri</string>
+    <string name="volume">Zil sesi düzeyi</string>
 </resources>

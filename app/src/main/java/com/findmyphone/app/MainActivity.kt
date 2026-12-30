@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -40,6 +41,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +69,7 @@ fun AppTheme(content: @Composable () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge()
+        volumeControlStream = AudioManager.STREAM_ALARM
         val store = Store(this)
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) {
             val ringing by Live.ringing.collectAsState()
@@ -271,16 +275,18 @@ fun SoundScreen(store: Store, setup: Boolean, today: LocalDate, back: () -> Unit
     var bad by remember { mutableStateOf(false) }
     val phoneName = remember { store.phoneRingtoneName() }
     val holder = remember { arrayOfNulls<MediaPlayer>(1) }
-    fun stop() { holder[0]?.release(); holder[0] = null; playing = null }
+    val alarm = remember { AlarmVolume(ctx) }
+    var volume by remember { mutableFloatStateOf(store.volume.toFloat()) }
+    fun stop() { holder[0]?.release(); holder[0] = null; playing = null; alarm.restore() }
     fun preview(s: Sound) {
         val again = playing == s; stop(); chosen = s; store.sound = s
         if (again) return
         val uri = store.uri(s) ?: return
         val mp = MediaPlayer()
         runCatching {
-            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
-            mp.setDataSource(ctx, uri); mp.setOnCompletionListener { stop() }; mp.prepare(); mp.start(); holder[0] = mp; playing = s
-        }.onFailure { mp.release() }
+            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            mp.setDataSource(ctx, uri); mp.setOnCompletionListener { stop() }; mp.prepare(); alarm.set(store.volume); mp.start(); holder[0] = mp; playing = s
+        }.onFailure { mp.release(); alarm.restore() }
     }
     DisposableEffect(Unit) { Live.paused.value = true; onDispose { stop(); Live.paused.value = false } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { stop() }
@@ -288,6 +294,12 @@ fun SoundScreen(store: Store, setup: Boolean, today: LocalDate, back: () -> Unit
         if (uri != null) scope.launch { val ok = withContext(Dispatchers.IO) { store.importSound(uri) }; bad = !ok; if (ok) { custom = store.customName; preview(Sound.CUSTOM) } }
     }
     Frame(stringResource(R.string.sound_title), stringResource(R.string.sound_text), if (setup) 2 else null, { stop(); back() }, stringResource(R.string.done), true, { stop(); next() }, footer = { Buddy(today) }) {
+        val label = stringResource(R.string.volume)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("${volume.toInt()}%", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(volume, { volume = it; store.volume = it.toInt(); if (playing != null) alarm.set(it.toInt()) }, Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { contentDescription = label }, valueRange = 10f..100f)
         SoundRow(stringResource(R.string.s_default), phoneName ?: stringResource(R.string.s_default_d), chosen == Sound.DEFAULT, playing == Sound.DEFAULT) { preview(Sound.DEFAULT) }
         SoundRow(stringResource(R.string.s_annoying), stringResource(R.string.s_annoying_d), chosen == Sound.ANNOYING, playing == Sound.ANNOYING) { preview(Sound.ANNOYING) }
         SoundRow("botim", null, chosen == Sound.BOTIM, playing == Sound.BOTIM) { preview(Sound.BOTIM) }

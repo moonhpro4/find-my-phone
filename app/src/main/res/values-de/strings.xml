@@ -63,4 +63,5 @@
     <string name="fix_perms">Einige Berechtigungen fehlen, das Zuhören kann stoppen.</string>
     <string name="no_words">Füge ein Wort hinzu, um zu starten.</string>
     <string name="back">Zurück</string>
+    <string name="volume">Klingellautstärke</string>
 </resources>

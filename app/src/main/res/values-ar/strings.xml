@@ -63,4 +63,5 @@
     <string name="fix_perms">بعض الأذونات متوقفة، وقد يتوقف الاستماع.</string>
     <string name="no_words">أضف كلمة لبدء الاستماع.</string>
     <string name="back">رجوع</string>
+    <string name="volume">مستوى صوت الرنين</string>
 </resources>

@@ -63,4 +63,5 @@
     <string name="fix_perms">部分权限已关闭，聆听可能会中断。</string>
     <string name="no_words">添加一个词即可开始聆听。</string>
     <string name="back">返回</string>
+    <string name="volume">响铃音量</string>
 </resources>
