@@ -5,7 +5,7 @@ import kotlin.math.*
 
 /**
  * Makes distant voices usable. A voice from another room reaches the mic at a few thousandths of full scale,
- * so quiet rooms are amplified up to 60 times, while loud sounds are kept from distorting.
+ * so quiet rooms are amplified up to 100 times, while loud sounds are kept from distorting.
  */
 class Gain {
     private var x1 = 0.0; private var x2 = 0.0; private var y1 = 0.0; private var y2 = 0.0
@@ -23,7 +23,7 @@ class Gain {
         recent.addLast(rms(y)); if (recent.size > 50) recent.removeFirst()
         val s = recent.sorted(); val r = .2f * (s.size - 1); val k = r.toInt()
         val noise = max(s[k] + (s[min(k + 1, s.size - 1)] - s[k]) * (r - k), 1e-5f)
-        var want = (0.0031623f / noise).coerceIn(1f, 60f)
+        var want = (0.0031623f / noise).coerceIn(1f, 100f)
         want = max(min(want, .7f / ((y.maxOfOrNull { abs(it) } ?: 0f) + 1e-9f)), .2f)
         val from = min(gain, want); val to = if (want < gain) want else gain + (want - gain) * .5f
         for (i in y.indices) y[i] *= from + (to - from) * i / max(1, y.size - 1)
@@ -40,11 +40,12 @@ class Gain {
 }
 
 object Enroll {
-    /** The voiceprint of a recording, plus how it would sound across a room and through a wall. */
+    /** The voiceprint of a recording, plus how it would sound across a room, through a wall, and very far away. */
     fun prints(x: FloatArray): List<Array<FloatArray>> = listOf(
         Voice.features(x, true),
         Voice.features(distant(x, wall = false, snr = 18f), true),
-        Voice.features(distant(x, wall = true, snr = 15f), true)).filter { it.size >= 15 }
+        Voice.features(distant(x, wall = true, snr = 15f), true),
+        Voice.features(distant(x, wall = true, snr = 8f), true)).filter { it.size >= 15 }
 
     fun distant(x: FloatArray, wall: Boolean, snr: Float): FloatArray {
         val rnd = Random(7); val n = RATE / 2

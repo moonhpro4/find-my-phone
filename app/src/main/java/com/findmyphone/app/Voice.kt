@@ -141,15 +141,32 @@ enum class Sensitivity(val limit: Float) { LOW(.90f), NORMAL(.95f), HIGH(.975f) 
 
 class WakeWord(val id: String, val text: String, val lang: String, val heardAs: List<String>, val prints: List<Array<FloatArray>>)
 
+enum class Match { NO, ALMOST, YES }
+
 object Matcher {
-    fun matches(w: WakeWord, heard: String, sound: Array<FloatArray>, s: Sensitivity): Boolean {
+    fun matches(w: WakeWord, heard: String, sound: Array<FloatArray>, s: Sensitivity) = match(w, heard, sound, s) == Match.YES
+
+    fun match(w: WakeWord, heard: String, sound: Array<FloatArray>, s: Sensitivity): Match {
         val key = Words.normalize(w.text)
         val text = Words.similarity(key, heard)
         // Very short words are too easy to hear by accident, so they must be exact.
-        if (text >= if (key.replace(" ", "").length < 5) 1f else .75f) return true
-        val d = w.prints.minOfOrNull { Voice.distance(it, sound) } ?: return false
-        if (d < s.limit) return true
+        if (text >= if (key.replace(" ", "").length < 5) 1f else .75f) return Match.YES
+        val d = w.prints.minOfOrNull { Voice.distance(it, sound) } ?: return Match.NO
+        if (d < s.limit) return Match.YES
         val alias = w.heardAs.filter { it.replace(" ", "").length >= 5 }.maxOfOrNull { Words.similarity(it, heard) } ?: 0f
-        return (max(text, alias) >= .6f && d < s.limit + .05f) || (alias >= .8f && d < 1.05f)
+        if ((max(text, alias) >= .6f && d < s.limit + .05f) || (alias >= .8f && d < 1.05f)) return Match.YES
+        return if (d < s.limit + NEAR) Match.ALMOST else Match.NO
+    }
+    private const val NEAR = .035f
+}
+
+/** Someone calling from far away repeats themselves: two near matches of one word close together count as a match. */
+class Repeats(private val windowMs: Long = 12_000) {
+    private val last = HashMap<String, Long>()
+    fun rings(id: String, m: Match, now: Long): Boolean {
+        if (m == Match.NO) return false
+        val twice = last[id]?.let { now - it <= windowMs } == true
+        last[id] = now
+        return m == Match.YES || twice
     }
 }

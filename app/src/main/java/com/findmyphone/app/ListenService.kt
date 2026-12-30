@@ -21,6 +21,7 @@ class ListenService : Service() {
     @Volatile private var alive = false
     @Volatile private var words: List<WakeWord> = emptyList()
     @Volatile private var sensitivity = Sensitivity.NORMAL
+    private var repeats = Repeats()
     private var wake: PowerManager.WakeLock? = null
     private var player: MediaPlayer? = null
     private val volume by lazy { AlarmVolume(this) }
@@ -77,7 +78,8 @@ class ListenService : Service() {
             val said = Speech.transcribe(this, lang, audio)
             val heard = Words.normalize(said)
             if (heard.isNotEmpty()) Live.lastHeard.value = said
-            if (list.any { Matcher.matches(it, heard, sound, sensitivity) }) return true
+            val now = SystemClock.elapsedRealtime()
+            if (list.any { repeats.rings(it.id, Matcher.match(it, heard, sound, sensitivity), now) }) { repeats = Repeats(); return true }
         }
         return false
     }

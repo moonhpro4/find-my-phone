@@ -22,6 +22,10 @@ class MatcherTest {
         assertFalse(Matcher.matches(w, "they", emptyArray(), Sensitivity.HIGH))
         assertTrue(Matcher.matches(w, "hey", emptyArray(), Sensitivity.NORMAL))
     }
+    @Test fun twoNearMatchesRingOnlyWhenClose() {
+        val r = Repeats(); assertFalse(r.rings("a", Match.ALMOST, 0)); assertFalse(r.rings("b", Match.ALMOST, 1000)); assertTrue(r.rings("a", Match.ALMOST, 5000))
+        val q = Repeats(); assertFalse(q.rings("a", Match.ALMOST, 0)); assertFalse(q.rings("a", Match.NO, 5000)); assertFalse(q.rings("a", Match.ALMOST, 20000)); assertTrue(q.rings("a", Match.YES, 90000))
+    }
     @Test fun silenceIsHandled() { assertFalse(Matcher.matches(WakeWord("1", "banana", "en", listOf("banana"), listOf(Voice.features(FloatArray(8000), true))), "", Voice.features(FloatArray(16000)), Sensitivity.NORMAL)) }
 
     /** Runs the shipping matcher over recorded test speech. Set EVAL_DIR to enable. */
@@ -73,6 +77,12 @@ class MatcherTest {
             val hits = clips.filter { it.scene != "n" }.groupBy { it.scene }.mapValues { (_, v) -> v.count { Matcher.matches(words[it.key]!!, it.heard, it.f, s) } * 100 / v.size }
             val fa = words.values.parallelStream().mapToInt { w -> neg.count { Matcher.matches(w, it.heard, it.f, s) } }.sum()
             if (s == Sensitivity.NORMAL) { assertTrue("near $hits", hits["near"]!! >= 90); assertTrue("false alarms $fa", fa <= 4) }
+            // Calling twice: consecutive clips of the same word in the same place.
+            val twice = clips.filter { it.scene != "n" }.groupBy { it.scene }.mapValues { (_, v) ->
+                val r = v.groupBy { it.key }.values.flatMap { c -> c.map { Matcher.match(words[it.key]!!, it.heard, it.f, s) }.zipWithNext { a, b -> val q = Repeats(); q.rings("", a, 1) or q.rings("", b, 4000) } }
+                r.count { it } * 100 / r.size }
+            val twiceFa = words.values.parallelStream().mapToInt { w -> val q = Repeats(); neg.withIndex().count { (i, c) -> q.rings("", Matcher.match(w, c.heard, c.f, s), i * 5000L) } }.sum()
+            println("EVALTWICE $lang $s detected%=$twice falseAlarms=$twiceFa")
             println("EVALFAR $lang $s detected%=$hits falseAlarms=$fa in ${"%.1f".format(neg.sumOf { it.f.size } / 100.0 / 3600 * words.size)} word-hours")
         }
     }
