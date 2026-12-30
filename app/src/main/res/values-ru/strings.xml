@@ -34,7 +34,8 @@
     <string name="thinking">Записываю…</string>
     <string name="not_heard">Не расслышал. Попробуйте ещё раз.</string>
     <string name="mic_error">Микрофон занят. Попробуйте ещё раз.</string>
-    <string name="more">Повторите, чтобы Clawd запомнил ваш голос (%1$d/3)</string>
+    <string name="more">Отойдите и скажите громко (%1$d/3)</string>
+    <string name="more_shout">Теперь крикните, как из другой комнаты (%1$d/3)</string>
     <string name="save">Сохранить слово</string>
     <string name="again">Начать заново</string>
     <string name="word">Слово</string>

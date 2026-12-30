@@ -34,7 +34,8 @@
     <string name="thinking">Writing it down…</string>
     <string name="not_heard">I didn\'t catch that. Try again.</string>
     <string name="mic_error">The microphone is busy. Try again.</string>
-    <string name="more">Say it again so Clawd learns your voice (%1$d/3)</string>
+    <string name="more">Now step back and say it loudly (%1$d/3)</string>
+    <string name="more_shout">Now shout it like you\'re in another room (%1$d/3)</string>
     <string name="save">Save word</string>
     <string name="again">Start over</string>
     <string name="word">Word</string>

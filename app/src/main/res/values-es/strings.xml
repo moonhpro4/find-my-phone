@@ -34,7 +34,8 @@
     <string name="thinking">Escribiendo…</string>
     <string name="not_heard">No te entendí. Inténtalo de nuevo.</string>
     <string name="mic_error">El micrófono está ocupado. Inténtalo de nuevo.</string>
-    <string name="more">Dila otra vez para que Clawd aprenda tu voz (%1$d/3)</string>
+    <string name="more">Aléjate un poco y dila en voz alta (%1$d/3)</string>
+    <string name="more_shout">Ahora grítala como si estuvieras en otra habitación (%1$d/3)</string>
     <string name="save">Guardar palabra</string>
     <string name="again">Empezar de nuevo</string>
     <string name="word">Palabra</string>

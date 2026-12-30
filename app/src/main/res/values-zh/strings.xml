@@ -34,7 +34,8 @@
     <string name="thinking">正在写下来…</string>
     <string name="not_heard">没听清，请再试一次。</string>
     <string name="mic_error">麦克风正被占用，请再试一次。</string>
-    <string name="more">再说一遍，让 Clawd 学会你的声音 (%1$d/3)</string>
+    <string name="more">退后几步，大声说一遍 (%1$d/3)</string>
+    <string name="more_shout">现在像在另一个房间那样大声喊 (%1$d/3)</string>
     <string name="save">保存</string>
     <string name="again">重新开始</string>
     <string name="word">词</string>

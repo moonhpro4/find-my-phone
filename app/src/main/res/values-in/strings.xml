@@ -34,7 +34,8 @@
     <string name="thinking">Menuliskan…</string>
     <string name="not_heard">Kurang jelas. Coba lagi.</string>
     <string name="mic_error">Mikrofon sedang dipakai. Coba lagi.</string>
-    <string name="more">Ucapkan lagi agar Clawd mengenali suaramu (%1$d/3)</string>
+    <string name="more">Mundur sedikit dan ucapkan dengan keras (%1$d/3)</string>
+    <string name="more_shout">Sekarang teriakkan seolah kamu di ruangan lain (%1$d/3)</string>
     <string name="save">Simpan kata</string>
     <string name="again">Ulangi dari awal</string>
     <string name="word">Kata</string>

@@ -34,7 +34,8 @@
     <string name="thinking">أكتب ما قلته…</string>
     <string name="not_heard">لم أسمعك جيدًا. حاول مرة أخرى.</string>
     <string name="mic_error">الميكروفون مشغول. حاول مرة أخرى.</string>
-    <string name="more">قلها مرة أخرى ليتعلّم كلاود صوتك (%1$d/3)</string>
+    <string name="more">ابتعد قليلًا وقلها بصوت عالٍ (%1$d/3)</string>
+    <string name="more_shout">الآن اصرخ بها كأنك في غرفة أخرى (%1$d/3)</string>
     <string name="save">حفظ الكلمة</string>
     <string name="again">البدء من جديد</string>
     <string name="word">الكلمة</string>

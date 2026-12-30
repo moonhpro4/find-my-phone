@@ -55,13 +55,15 @@ class Mic {
 
 /** Splits live audio into spoken segments, each with a little silence around it like the enrolled voiceprints. */
 class Segmenter(ctx: Context) {
+    private val gain = Gain()
     private val vad = Speech.vad(ctx)
     private val ring = FloatArray(RATE * 12)
     private var total = 0L
     private var lastEnd = -1L
     val speaking get() = vad.isSpeechDetected()
 
-    fun feed(x: FloatArray): List<FloatArray> {
+    fun feed(raw: FloatArray): List<FloatArray> {
+        val x = gain.process(raw)
         for (v in x) ring[(total++ % ring.size).toInt()] = v
         vad.acceptWaveform(x)
         val out = ArrayList<FloatArray>()
@@ -70,7 +72,11 @@ class Segmenter(ctx: Context) {
             val start = s.start.toLong(); val end = start + s.samples.size
             // Long speech is cut into pieces; overlap them so a word on the cut isn't lost.
             val lead = if (lastEnd >= 0 && start - lastEnd < RATE / 4) RATE * 3 / 2 else RATE / 4
-            out += slice(start - lead, end + RATE / 4); lastEnd = end
+            val s2 = max(start - lead, total - ring.size); val e2 = end + RATE / 4
+            // The recogniser returns nothing for more than about 9 seconds, so use overlapping pieces.
+            var a = s2
+            while (true) { val b = minOf(a + RATE * 7, e2); out += Gain.level(slice(a, b)); if (b >= e2) break; a += RATE * 5 }
+            lastEnd = end
         }
         return out
     }
@@ -81,30 +87,31 @@ class Segmenter(ctx: Context) {
     fun close() = vad.release()
 }
 
-class Take(val text: String, val heard: String, val print: Array<FloatArray>)
+class Take(val text: String, val heard: String, val prints: List<Array<FloatArray>>)
 
 object Recorder {
     /** Records one phrase and stops by itself when you stop talking. Returns null if nothing was said. Blocking. */
-    fun record(ctx: Context, lang: String, stop: () -> Boolean, level: (Float) -> Unit): Take? {
+    fun record(ctx: Context, lang: String, patient: Boolean, stop: () -> Boolean, level: (Float) -> Unit): Take? {
         Speech.load(ctx, lang)
         val seg = Segmenter(ctx)
         val mic = try { Mic() } catch (e: Exception) { seg.close(); throw e }
+        val gain = Gain(); val wait = if (patient) 150 else 60 // tenths of a second, longer when walking away
         val all = ArrayList<FloatArray>()
         var first = -1; var quiet = 0
         try {
-            for (i in 0 until 80) {
-                val x = mic.read(); all += x; seg.feed(x)
+            for (i in 0 until wait + 60) {
+                val x = mic.read(); all += gain.process(x); seg.feed(x)
                 level(x.maxOf { abs(it) })
                 if (seg.speaking) { if (first < 0) first = max(0, i - 5); quiet = 0 } else if (first >= 0) quiet++
-                if (quiet >= 8 || stop() || (first < 0 && i >= 60)) break
+                if (quiet >= 8 || stop() || (first < 0 && i >= wait) || (first >= 0 && i - first >= 70)) break
             }
         } finally { mic.close(); seg.close(); level(0f) }
         if (first < 0) return null
         val end = (all.size - max(0, quiet - 4)).coerceAtLeast(first + 1)
-        val audio = all.subList(first, end).flatMap { it.asList() }.toFloatArray()
+        val audio = Gain.level(all.subList(first, end).flatMap { it.asList() }.toFloatArray())
         val text = Speech.transcribe(ctx, lang, audio)
-        val print = Voice.features(audio, trim = true)
-        if (Words.normalize(text).isEmpty() || print.size < 15) return null
-        return Take(text.trim(' ', '.', ',', '!', '?', '؟', '،', '。'), Words.normalize(text), print)
+        val prints = Enroll.prints(audio)
+        if (Words.normalize(text).isEmpty() || prints.isEmpty()) return null
+        return Take(text.trim(' ', '.', ',', '!', '?', '؟', '،', '。'), Words.normalize(text), prints)
     }
 }

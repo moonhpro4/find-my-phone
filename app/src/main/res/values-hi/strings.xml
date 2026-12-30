@@ -34,7 +34,8 @@
     <string name="thinking">लिख रहा हूँ…</string>
     <string name="not_heard">समझ नहीं आया। फिर से कोशिश करें।</string>
     <string name="mic_error">माइक्रोफ़ोन व्यस्त है। फिर से कोशिश करें।</string>
-    <string name="more">फिर से बोलें ताकि Clawd आपकी आवाज़ सीख ले (%1$d/3)</string>
+    <string name="more">थोड़ा पीछे हटकर ज़ोर से बोलें (%1$d/3)</string>
+    <string name="more_shout">अब ऐसे चिल्लाएँ जैसे दूसरे कमरे में हों (%1$d/3)</string>
     <string name="save">शब्द सेव करें</string>
     <string name="again">फिर से शुरू करें</string>
     <string name="word">शब्द</string>

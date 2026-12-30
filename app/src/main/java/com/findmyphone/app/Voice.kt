@@ -137,7 +137,7 @@ object Words {
     }
 }
 
-enum class Sensitivity(val limit: Float) { LOW(.85f), NORMAL(.90f), HIGH(.96f) }
+enum class Sensitivity(val limit: Float) { LOW(.90f), NORMAL(.95f), HIGH(.975f) }
 
 class WakeWord(val id: String, val text: String, val lang: String, val heardAs: List<String>, val prints: List<Array<FloatArray>>)
 
@@ -150,6 +150,6 @@ object Matcher {
         val d = w.prints.minOfOrNull { Voice.distance(it, sound) } ?: return false
         if (d < s.limit) return true
         val alias = w.heardAs.filter { it.replace(" ", "").length >= 5 }.maxOfOrNull { Words.similarity(it, heard) } ?: 0f
-        return (max(text, alias) >= .55f && d < s.limit + .10f) || (alias >= .8f && d < 1.05f)
+        return (max(text, alias) >= .6f && d < s.limit + .05f) || (alias >= .8f && d < 1.05f)
     }
 }

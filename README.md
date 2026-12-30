@@ -3,6 +3,7 @@
 Native Android app (Kotlin, Jetpack Compose). Say your word and the phone rings until you press "I found my phone".
 
 - `Voice.kt`: voiceprint features, matching, text normalisation (Arabic and English), sensitivity levels
+- `FarField.kt`: boosts quiet distant voices and simulates how a word sounds across a room or through a wall
 - `Speech.kt`: microphone, speech detection (Silero VAD), on-device transcription (Moonshine tiny ar/en through sherpa-onnx)
 - `ListenService.kt`: background listening, ringing, reminder after a reboot
 - `MainActivity.kt`: setup and home screens. `RingActivity.kt`: ringing screen. `Clawd.kt`: mascot, fireworks, date rule

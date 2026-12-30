@@ -209,14 +209,14 @@ fun WordsScreen(store: Store, setup: Boolean, back: () -> Unit, changed: () -> U
                 // Let the background listener release the microphone first.
                 repeat(20) { if (Live.listening.value) Thread.sleep(50) }
                 Speech.load(ctx, lang)
-                Recorder.record(ctx, lang, { stop || !alive[0] }) { v -> level = v; state = if (v > 0f) RecState.LISTENING else RecState.WRITING }
+                Recorder.record(ctx, lang, takes.isNotEmpty(), { stop || !alive[0] }) { v -> level = v; state = if (v > 0f) RecState.LISTENING else RecState.WRITING }
             } }
             state = RecState.IDLE; level = 0f
             val t = r.getOrNull()
             when { r.isFailure -> error = R.string.mic_error; t == null -> error = R.string.not_heard; else -> { if (takes.isEmpty()) text = t.text; takes += t } }
         }
     }
-    fun save() { store.addWord(text.trim(), lang, takes.map { it.heard }, takes.map { it.print }); takes.clear(); text = ""; words = store.words(); changed() }
+    fun save() { store.addWord(text.trim(), lang, takes.map { it.heard }, takes.flatMap { it.prints }); takes.clear(); text = ""; words = store.words(); changed() }
 
     val pending = takes.isNotEmpty()
     Frame(stringResource(R.string.words_title), stringResource(R.string.words_text), if (setup) 1 else null, back,
@@ -238,7 +238,7 @@ fun WordsScreen(store: Store, setup: Boolean, back: () -> Unit, changed: () -> U
                 state == RecState.LISTENING -> stringResource(R.string.listening)
                 state == RecState.WRITING -> stringResource(R.string.thinking)
                 error != null -> stringResource(error!!)
-                pending && takes.size < 3 -> stringResource(R.string.more, takes.size)
+                pending && takes.size < 3 -> stringResource(if (takes.size == 1) R.string.more else R.string.more_shout, takes.size)
                 else -> ""
             }
             Text(msg, Modifier.padding(top = 14.dp).heightIn(min = 26.dp), fontSize = 17.sp, textAlign = TextAlign.Center, color = if (error != null && state == RecState.IDLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

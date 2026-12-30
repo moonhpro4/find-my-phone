@@ -34,7 +34,8 @@
     <string name="thinking">Ich schreibe mit…</string>
     <string name="not_heard">Das habe ich nicht verstanden. Versuch es noch mal.</string>
     <string name="mic_error">Das Mikrofon ist belegt. Versuch es noch mal.</string>
-    <string name="more">Sag es noch mal, damit Clawd deine Stimme lernt (%1$d/3)</string>
+    <string name="more">Geh etwas zurück und sag es laut (%1$d/3)</string>
+    <string name="more_shout">Ruf es jetzt wie aus einem anderen Zimmer (%1$d/3)</string>
     <string name="save">Wort speichern</string>
     <string name="again">Neu anfangen</string>
     <string name="word">Wort</string>

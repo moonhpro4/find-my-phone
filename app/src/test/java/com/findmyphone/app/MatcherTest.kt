@@ -42,4 +42,38 @@ class MatcherTest {
             if (s == Sensitivity.NORMAL) { assertTrue(hits["clean"]!! >= 90); assertTrue(fa <= 2) }
         }
     }
+
+    @Test fun quietSoundIsBoostedAndLoudSoundIsNotDistorted() {
+        fun tone(a: Float) = FloatArray(1600) { a * kotlin.math.sin(it * .3f) }
+        val g = Gain(); repeat(20) { g.process(tone(.00005f)) }
+        assertTrue(Gain.rms(g.process(tone(.001f))) > .015f)
+        assertTrue(g.process(tone(.9f)).maxOf { kotlin.math.abs(it) } <= .8f)
+    }
+
+    /** Distant speech: quiet, echoing, through a wall, at the level a phone's mic really records. */
+    @Test fun arabicFar() = evaluateFar("ar")
+    @Test fun englishFar() = evaluateFar("en")
+
+    private fun evaluateFar(lang: String) {
+        val dir = System.getProperty("evalDir").orEmpty(); assumeTrue(File(dir, "far.$lang.tsv").exists())
+        fun buf(n: String) = ByteBuffer.wrap(File(dir, n).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        val eb = buf("$lang.f32"); val enrolled = HashMap<Pair<String, String>, MutableList<Pair<String, FloatArray>>>()
+        File(dir, "$lang.tsv").forEachLine { l -> val p = l.split("\t"); val x = FloatArray(p[4].toInt()).also { eb.get(it) }; if (p[2] == "e") enrolled.getOrPut(p[0] to p[1]) { ArrayList() } += Words.normalize(p[5]) to x }
+        val words = enrolled.entries.parallelStream().map { (k, v) -> k to WakeWord("", k.first, lang, v.map { it.first }, v.flatMap { Enroll.prints(it.second) }) }.toList().toMap()
+        class C(val key: Pair<String, String>, val scene: String, val heard: String, val f: Array<FloatArray>)
+        val fb = buf("far.$lang.f32")
+        val clips = File(dir, "far.$lang.tsv").readLines().map { l ->
+            val p = l.split("\t"); val x = FloatArray(p[3].toInt()).also { fb.get(it) }; val g = Gain()
+            val a = p[4].toInt(); val b = p[5].toInt()
+            val y = if (a < 0) x else if (b == 0) FloatArray(0) else Gain.level(x.toList().chunked(1600).flatMap { g.process(it.toFloatArray()).asList() }.toFloatArray().copyOfRange(a, b))
+            C(p[0] to p[1], p[2], Words.normalize(p[6]), Voice.features(y))
+        }
+        val neg = clips.filter { it.scene == "n" }
+        for (s in Sensitivity.entries) {
+            val hits = clips.filter { it.scene != "n" }.groupBy { it.scene }.mapValues { (_, v) -> v.count { Matcher.matches(words[it.key]!!, it.heard, it.f, s) } * 100 / v.size }
+            val fa = words.values.parallelStream().mapToInt { w -> neg.count { Matcher.matches(w, it.heard, it.f, s) } }.sum()
+            if (s == Sensitivity.NORMAL) { assertTrue("near $hits", hits["near"]!! >= 90); assertTrue("false alarms $fa", fa <= 4) }
+            println("EVALFAR $lang $s detected%=$hits falseAlarms=$fa in ${"%.1f".format(neg.sumOf { it.f.size } / 100.0 / 3600 * words.size)} word-hours")
+        }
+    }
 }

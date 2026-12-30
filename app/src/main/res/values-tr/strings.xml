@@ -34,7 +34,8 @@
     <string name="thinking">Yazıyorum…</string>
     <string name="not_heard">Anlayamadım. Tekrar dene.</string>
     <string name="mic_error">Mikrofon meşgul. Tekrar dene.</string>
-    <string name="more">Clawd sesini öğrensin diye tekrar söyle (%1$d/3)</string>
+    <string name="more">Biraz uzaklaş ve yüksek sesle söyle (%1$d/3)</string>
+    <string name="more_shout">Şimdi başka odadaymış gibi bağır (%1$d/3)</string>
     <string name="save">Kelimeyi kaydet</string>
     <string name="again">Baştan başla</string>
     <string name="word">Kelime</string>
