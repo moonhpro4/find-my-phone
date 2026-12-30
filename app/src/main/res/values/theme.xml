@@ -1,0 +1,4 @@
+<resources>
+    <color name="clay">#D97757</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
