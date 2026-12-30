@@ -39,13 +39,30 @@ class Gain {
     }
 }
 
+/** How one recording sounds: the simple voiceprint and, when the model is available, the embedding. */
+class Print(val voice: Array<FloatArray>, val deep: Array<FloatArray>)
+
 object Enroll {
-    /** The voiceprint of a recording, plus how it would sound across a room, through a wall, and very far away. */
-    fun prints(x: FloatArray): List<Array<FloatArray>> = listOf(
-        Voice.features(x, true),
-        Voice.features(distant(x, wall = false, snr = 18f), true),
-        Voice.features(distant(x, wall = true, snr = 15f), true),
-        Voice.features(distant(x, wall = true, snr = 8f), true)).filter { it.size >= 15 }
+    /** Prints of a recording, plus how it would sound across a room, through a wall, and very far away. */
+    fun prints(x: FloatArray, deep: Embedder?): List<Print> {
+        // The embedding looks back 0.76 s, so give it a quiet moment before the word.
+        val rnd = Random(3); val lead = RATE / 2
+        val padded = FloatArray(x.size + lead + RATE / 8) { i -> (if (i - lead in x.indices) x[i - lead] else 0f) + 1e-4f * rnd.nextGaussian().toFloat() }
+        fun make(voice: FloatArray, full: FloatArray) = Print(Voice.features(voice, true), deep?.embed(full) ?: emptyArray())
+        val far = listOf(false to 18f, true to 15f, true to 8f).map { (wall, snr) -> distant(padded, wall, snr) }
+        return (listOf(make(x, padded)) + far.map { make(it, it) }).filter { it.voice.size >= 15 }
+    }
+
+    fun convolve(x: FloatArray, h: DoubleArray): DoubleArray {
+        val size = x.size + h.size - 1; var n = 1; while (n < size) n *= 2
+        val ar = DoubleArray(n) { if (it < x.size) x[it].toDouble() else 0.0 }; val ai = DoubleArray(n)
+        val br = h.copyOf(n); val bi = DoubleArray(n)
+        Voice.fft(ar, ai); Voice.fft(br, bi)
+        // Multiply, then invert by transforming the conjugate.
+        for (i in 0 until n) { val r = ar[i] * br[i] - ai[i] * bi[i]; ai[i] = -(ar[i] * bi[i] + ai[i] * br[i]); ar[i] = r }
+        Voice.fft(ar, ai)
+        return DoubleArray(size) { ar[it] / n }
+    }
 
     fun distant(x: FloatArray, wall: Boolean, snr: Float): FloatArray {
         val rnd = Random(7); val n = RATE / 2
@@ -54,8 +71,7 @@ object Enroll {
         val e = sqrt(echo.sumOf { it * it })
         for (i in 0 until n) echo[i] *= sqrt(1 - .35 * .35) / e
         echo[0] += .35
-        val y = DoubleArray(x.size + n - 1)
-        for (i in x.indices) { val v = x[i]; if (v != 0f) for (j in 0 until n) y[i + j] += v * echo[j] }
+        val y = convolve(x, echo)
         if (wall) { var px = 0.0; var py = 0.0; for (i in y.indices) { val o = 0.23274443 * (y[i] + px) - (-0.53451114) * py; px = y[i]; py = o; y[i] = o } }
         val r = sqrt(y.sumOf { it * it } / y.size) + 1e-9
         val hiss = DoubleArray(y.size); var px = 0.0; var py = 0.0

@@ -34,6 +34,17 @@ object Speech {
         try { s.acceptWaveform(audio, RATE); r.decode(s); return r.getResult(s).text.trim() } finally { s.release() }
     }
 
+    private var deep: Embedder? = null
+    private var deepFailed = false
+    /** Null if the model can't run on this phone; matching then uses the simple voiceprint only. */
+    @Synchronized fun embedder(ctx: Context): Embedder? {
+        if (deep == null && !deepFailed) try {
+            fun asset(n: String) = ctx.applicationContext.assets.open(n).use { it.readBytes() }
+            deep = Embedder(asset("melspectrogram.onnx"), asset("embedding.onnx"))
+        } catch (e: Throwable) { deepFailed = true; android.util.Log.w("FindMyPhone", "Embedding model unavailable", e) }
+        return deep
+    }
+
     fun vad(ctx: Context) = Vad(ctx.applicationContext.assets, VadModelConfig(
         sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.onnx", threshold = .4f, minSilenceDuration = .35f,
             minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 6f), sampleRate = RATE, numThreads = 1))
@@ -53,6 +64,12 @@ class Mic {
     fun close() { runCatching { rec.stop() }; rec.release() }
 }
 
+/** A piece of speech. The first [lead] samples are only context for the embedding. */
+class Heard(val audio: FloatArray, private val lead: Int) {
+    val speech: FloatArray get() = Gain.level(audio.copyOfRange(minOf(lead, audio.size), audio.size))
+    fun print(deep: Embedder?) = Print(Voice.features(speech), deep?.let { d -> runCatching { d.embed(audio) }.getOrNull() } ?: emptyArray())
+}
+
 /** Splits live audio into spoken segments, each with a little silence around it like the enrolled voiceprints. */
 class Segmenter(ctx: Context) {
     private val gain = Gain()
@@ -62,20 +79,20 @@ class Segmenter(ctx: Context) {
     private var lastEnd = -1L
     val speaking get() = vad.isSpeechDetected()
 
-    fun feed(raw: FloatArray): List<FloatArray> {
+    fun feed(raw: FloatArray): List<Heard> {
         val x = gain.process(raw)
         for (v in x) ring[(total++ % ring.size).toInt()] = v
         vad.acceptWaveform(x)
-        val out = ArrayList<FloatArray>()
+        val out = ArrayList<Heard>()
         while (!vad.empty()) {
             val s = vad.front(); vad.pop()
             val start = s.start.toLong(); val end = start + s.samples.size
             // Long speech is cut into pieces; overlap them so a word on the cut isn't lost.
-            val lead = if (lastEnd >= 0 && start - lastEnd < RATE / 4) RATE * 3 / 2 else RATE / 4
+            val lead = if (lastEnd >= 0 && start - lastEnd < RATE / 4) RATE * 3 / 2 else RATE / 2
             val s2 = max(start - lead, total - ring.size); val e2 = end + RATE / 4
             // The recogniser returns nothing for more than about 9 seconds, so use overlapping pieces.
             var a = s2
-            while (true) { val b = minOf(a + RATE * 7, e2); out += Gain.level(slice(a, b)); if (b >= e2) break; a += RATE * 5 }
+            while (true) { val b = minOf(a + RATE * 7, e2); out += Heard(slice(a, b), if (a == s2) RATE / 4 else 0); if (b >= e2) break; a += RATE * 5 }
             lastEnd = end
         }
         return out
@@ -87,7 +104,7 @@ class Segmenter(ctx: Context) {
     fun close() = vad.release()
 }
 
-class Take(val text: String, val heard: String, val prints: List<Array<FloatArray>>)
+class Take(val text: String, val heard: String, val audio: FloatArray)
 
 object Recorder {
     /** Records one phrase and stops by itself when you stop talking. Returns null if nothing was said. Blocking. */
@@ -110,8 +127,7 @@ object Recorder {
         val end = (all.size - max(0, quiet - 4)).coerceAtLeast(first + 1)
         val audio = Gain.level(all.subList(first, end).flatMap { it.asList() }.toFloatArray())
         val text = Speech.transcribe(ctx, lang, audio)
-        val prints = Enroll.prints(audio)
-        if (Words.normalize(text).isEmpty() || prints.isEmpty()) return null
-        return Take(text.trim(' ', '.', ',', '!', '?', '؟', '،', '。'), Words.normalize(text), prints)
+        if (Words.normalize(text).isEmpty() || Voice.features(audio, trim = true).size < 15) return null
+        return Take(text.trim(' ', '.', ',', '!', '?', '؟', '،', '。'), Words.normalize(text), audio)
     }
 }

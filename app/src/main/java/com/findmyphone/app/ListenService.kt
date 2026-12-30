@@ -20,8 +20,8 @@ class ListenService : Service() {
     private var worker: Thread? = null
     @Volatile private var alive = false
     @Volatile private var words: List<WakeWord> = emptyList()
+    @Volatile private var reload = false
     @Volatile private var sensitivity = Sensitivity.NORMAL
-    private var repeats = Repeats()
     private var wake: PowerManager.WakeLock? = null
     private var player: MediaPlayer? = null
     private val volume by lazy { AlarmVolume(this) }
@@ -44,7 +44,7 @@ class ListenService : Service() {
             Log.w("FindMyPhone", "Not allowed to start", e); askToResume(this); stopSelf(); return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java).cancel(3)
-        words = store.words(); sensitivity = store.sensitivity
+        words = store.words(); reload = true; sensitivity = store.sensitivity
         if (!alive) {
             alive = true
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "findmyphone:listen").apply { acquire() }
@@ -61,10 +61,11 @@ class ListenService : Service() {
             if (idle()) { Live.listening.value = false; Thread.sleep(150); continue }
             var mic: Mic? = null; var seg: Segmenter? = null
             try {
+                if (reload) { reload = false; words = store.words(withPrints = true) }
                 words.map { it.lang }.distinct().forEach { Speech.load(this, it) }
                 seg = Segmenter(this); mic = Mic()
                 Live.listening.value = true
-                while (alive && !idle()) for (audio in seg.feed(mic.read())) if (!idle() && check(audio)) { main.post { startRing() }; Thread.sleep(400); break }
+                while (alive && !idle() && !reload) for (audio in seg.feed(mic.read())) if (!idle() && check(audio)) { main.post { startRing() }; Thread.sleep(400); break }
             } catch (e: Exception) {
                 Log.w("FindMyPhone", "Microphone interrupted, retrying", e)
                 if (alive) Thread.sleep(2000)
@@ -72,14 +73,14 @@ class ListenService : Service() {
         }
     }
 
-    private fun check(audio: FloatArray): Boolean {
-        val sound = Voice.features(audio); if (sound.isEmpty()) return false
+    private fun check(piece: Heard): Boolean {
+        val sound = piece.print(Speech.embedder(this)); if (sound.voice.isEmpty()) return false
+        val speech = piece.speech
         for ((lang, list) in words.groupBy { it.lang }) {
-            val said = Speech.transcribe(this, lang, audio)
+            val said = Speech.transcribe(this, lang, speech)
             val heard = Words.normalize(said)
             if (heard.isNotEmpty()) Live.lastHeard.value = said
-            val now = SystemClock.elapsedRealtime()
-            if (list.any { repeats.rings(it.id, Matcher.match(it, heard, sound, sensitivity), now) }) { repeats = Repeats(); return true }
+            if (list.any { Matcher.matches(it, heard, sound, sensitivity) }) return true
         }
         return false
     }

@@ -216,7 +216,7 @@ fun WordsScreen(store: Store, setup: Boolean, back: () -> Unit, changed: () -> U
             when { r.isFailure -> error = R.string.mic_error; t == null -> error = R.string.not_heard; else -> { if (takes.isEmpty()) text = t.text; takes += t } }
         }
     }
-    fun save() { store.addWord(text.trim(), lang, takes.map { it.heard }, takes.flatMap { it.prints }); takes.clear(); text = ""; words = store.words(); changed() }
+    fun save() { store.addWord(text.trim(), lang, takes.map { it.heard }, takes.map { it.audio }); takes.clear(); text = ""; words = store.words(); changed() }
 
     val pending = takes.isNotEmpty()
     Frame(stringResource(R.string.words_title), stringResource(R.string.words_text), if (setup) 1 else null, back,

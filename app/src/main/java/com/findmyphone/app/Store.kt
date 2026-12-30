@@ -28,6 +28,7 @@ class AlarmVolume(ctx: Context) {
 
 /** Everything the app remembers. Voiceprints and sounds stay in the app's private storage. */
 class Store(private val ctx: Context) {
+    private val PRINTS = "v1" // change when Enroll.prints changes: prints are then rebuilt from the recordings
     private val p = ctx.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val prints = File(ctx.filesDir, "prints").apply { mkdirs() }
     private val customFile = File(ctx.filesDir, "custom_sound")
@@ -40,19 +41,20 @@ class Store(private val ctx: Context) {
     var volume: Int get() = p.getInt("volume", 100); set(v) = p.edit().putInt("volume", v).apply()
     val customName: String? get() = p.getString("customName", null)?.takeIf { customFile.exists() }
 
-    fun words(): List<WakeWord> {
+    /** [withPrints] is slow the first time, so use it off the main thread. */
+    fun words(withPrints: Boolean = false): List<WakeWord> {
         val a = JSONArray(p.getString("words", "[]"))
         return (0 until a.length()).map { i ->
             val o = a.getJSONObject(i); val h = o.getJSONArray("heard"); val id = o.getString("id")
-            WakeWord(id, o.getString("text"), o.getString("lang"), (0 until h.length()).map(h::getString), readPrints(id))
+            WakeWord(id, o.getString("text"), o.getString("lang"), (0 until h.length()).map(h::getString), if (withPrints) loadPrints(id) else emptyList())
         }
     }
 
-    fun addWord(text: String, lang: String, heard: List<String>, voice: List<Array<FloatArray>>) {
+    fun addWord(text: String, lang: String, heard: List<String>, takes: List<FloatArray>) {
         val id = UUID.randomUUID().toString()
-        DataOutputStream(File(prints, id).outputStream().buffered()).use { d ->
-            d.writeInt(voice.size)
-            voice.forEach { v -> d.writeInt(v.size); v.forEach { f -> f.forEach(d::writeFloat) } }
+        DataOutputStream(File(prints, "$id.pcm").outputStream().buffered()).use { d ->
+            d.writeInt(takes.size)
+            takes.forEach { t -> d.writeInt(t.size); t.forEach { d.writeShort((it * 32767).toInt().coerceIn(-32768, 32767)) } }
         }
         val a = JSONArray(p.getString("words", "[]"))
         a.put(JSONObject().put("id", id).put("text", text).put("lang", lang).put("heard", JSONArray(heard.distinct())))
@@ -63,14 +65,28 @@ class Store(private val ctx: Context) {
         val a = JSONArray(p.getString("words", "[]")); val out = JSONArray()
         for (i in 0 until a.length()) if (a.getJSONObject(i).getString("id") != id) out.put(a.getJSONObject(i))
         p.edit().putString("words", out.toString()).apply()
-        File(prints, id).delete()
+        File(prints, id).delete(); File(prints, "$id.pcm").delete(); File(prints, "$id.$PRINTS").delete()
     }
 
-    private fun readPrints(id: String): List<Array<FloatArray>> = runCatching {
-        DataInputStream(File(prints, id).inputStream().buffered()).use { d ->
-            List(d.readInt()) { Array(d.readInt()) { FloatArray(Voice.DIM) { d.readFloat() } } }
+    private fun loadPrints(id: String): List<Print> {
+        val cache = File(prints, "$id.$PRINTS")
+        runCatching { DataInputStream(cache.inputStream().buffered()).use { d -> return List(d.readInt()) { Print(d.readRows(Voice.DIM), d.readRows(Embedder.DIM)) } } }
+        val takes = recordings(id)
+        // Words saved before version 1.4 have a voiceprint but no recording.
+        if (takes.isEmpty()) return runCatching { DataInputStream(File(prints, id).inputStream().buffered()).use { d -> List(d.readInt()) { Print(d.readRows(Voice.DIM), emptyArray()) } } }.getOrDefault(emptyList())
+        val deep = Speech.embedder(ctx); val made = takes.flatMap { Enroll.prints(it, deep) }
+        if (deep != null) runCatching {
+            val tmp = File(prints, "$id.tmp")
+            DataOutputStream(tmp.outputStream().buffered()).use { d -> d.writeInt(made.size); made.forEach { d.writeRows(it.voice); d.writeRows(it.deep) } }
+            tmp.renameTo(cache)
         }
+        return made
+    }
+    fun recordings(id: String): List<FloatArray> = runCatching {
+        DataInputStream(File(prints, "$id.pcm").inputStream().buffered()).use { d -> List(d.readInt()) { FloatArray(d.readInt()) { d.readShort() / 32768f } } }
     }.getOrDefault(emptyList())
+    private fun DataInputStream.readRows(dim: Int) = Array(readInt()) { FloatArray(dim) { readFloat() } }
+    private fun DataOutputStream.writeRows(r: Array<FloatArray>) { writeInt(r.size); r.forEach { it.forEach(::writeFloat) } }
 
     /** Copies the chosen file in, so it still plays if the original is moved or deleted. */
     fun importSound(uri: Uri): Boolean = runCatching {

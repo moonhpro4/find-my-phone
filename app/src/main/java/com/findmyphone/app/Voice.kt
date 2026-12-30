@@ -76,7 +76,7 @@ object Voice {
         return best / q.size
     }
 
-    private fun fft(re: DoubleArray, im: DoubleArray) {
+    internal fun fft(re: DoubleArray, im: DoubleArray) {
         val n = re.size
         var j = 0
         for (i in 1 until n) {
@@ -137,36 +137,30 @@ object Words {
     }
 }
 
-enum class Sensitivity(val limit: Float) { LOW(.90f), NORMAL(.95f), HIGH(.975f) }
+/** [solo] is the voiceprint limit without the embedding model, [both] the limit for the two combined. */
+enum class Sensitivity(val solo: Float, val both: Float) { LOW(.90f, 1.27f), NORMAL(.95f, 1.345f), HIGH(.975f, 1.365f) }
 
-class WakeWord(val id: String, val text: String, val lang: String, val heardAs: List<String>, val prints: List<Array<FloatArray>>)
-
-enum class Match { NO, ALMOST, YES }
+class WakeWord(val id: String, val text: String, val lang: String, val heardAs: List<String>, val prints: List<Print>)
 
 object Matcher {
-    fun matches(w: WakeWord, heard: String, sound: Array<FloatArray>, s: Sensitivity) = match(w, heard, sound, s) == Match.YES
+    private const val DEEP = 3f
 
-    fun match(w: WakeWord, heard: String, sound: Array<FloatArray>, s: Sensitivity): Match {
-        val key = Words.normalize(w.text)
-        val text = Words.similarity(key, heard)
-        // Very short words are too easy to hear by accident, so they must be exact.
-        if (text >= if (key.replace(" ", "").length < 5) 1f else .75f) return Match.YES
-        val d = w.prints.minOfOrNull { Voice.distance(it, sound) } ?: return Match.NO
-        if (d < s.limit) return Match.YES
-        val alias = w.heardAs.filter { it.replace(" ", "").length >= 5 }.maxOfOrNull { Words.similarity(it, heard) } ?: 0f
-        if ((max(text, alias) >= .6f && d < s.limit + .05f) || (alias >= .8f && d < 1.05f)) return Match.YES
-        return if (d < s.limit + NEAR) Match.ALMOST else Match.NO
+    /** Lower is closer. Combining two very different descriptions rejects what only one of them mistakes for the word. */
+    fun score(w: WakeWord, sound: Print): Float {
+        val voice = w.prints.minOfOrNull { Voice.distance(it.voice, sound.voice) } ?: 99f
+        return if (combined(w, sound)) voice + DEEP * w.prints.minOf { Embedder.distance(it.deep, sound.deep) } else voice
     }
-    private const val NEAR = .035f
-}
+    private fun combined(w: WakeWord, sound: Print) = sound.deep.isNotEmpty() && w.prints.isNotEmpty() && w.prints.all { it.deep.isNotEmpty() }
 
-/** Someone calling from far away repeats themselves: two near matches of one word close together count as a match. */
-class Repeats(private val windowMs: Long = 12_000) {
-    private val last = HashMap<String, Long>()
-    fun rings(id: String, m: Match, now: Long): Boolean {
-        if (m == Match.NO) return false
-        val twice = last[id]?.let { now - it <= windowMs } == true
-        last[id] = now
-        return m == Match.YES || twice
+    fun matches(w: WakeWord, heard: String, sound: Print, s: Sensitivity): Boolean {
+        val key = Words.normalize(w.text)
+        // Very short words are too easy to hear by accident, so they must be exact.
+        if (Words.similarity(key, heard) >= if (key.replace(" ", "").length < 5) 1f else .75f) return true
+        if (w.prints.isEmpty()) return false
+        val both = combined(w, sound); val limit = if (both) s.both else s.solo
+        val d = score(w, sound)
+        if (d < limit) return true
+        val alias = w.heardAs.filter { it.replace(" ", "").length >= 5 }.maxOfOrNull { Words.similarity(it, heard) } ?: 0f
+        return alias >= .8f && d < limit + if (both) .12f else .05f
     }
 }

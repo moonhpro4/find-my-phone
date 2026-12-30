@@ -22,7 +22,7 @@ import java.time.LocalDate
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
     private val ctx get() = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private fun store() = Store(ctx).also { s -> if (s.words().isEmpty()) { s.addWord("وين تلفوني", "ar", listOf("وين تلفوني"), listOf(arrayOf(FloatArray(13) { 1.5f }))); s.addWord("Find my phone", "en", listOf("find my phone"), emptyList()) } }
+    private fun store() = Store(ctx).also { s -> if (s.words().isEmpty()) { s.addWord("وين تلفوني", "ar", listOf("وين تلفوني"), listOf(FloatArray(9600) { kotlin.math.sin(it * it * 1e-4f) * .5f })); s.addWord("Find my phone", "en", listOf("find my phone"), emptyList()) } }
     private fun shot(name: String, at: Long = 1500, c: @Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
         lateinit var view: android.view.View
@@ -33,7 +33,7 @@ class ScreensTest {
         rule.runOnUiThread { view.draw(android.graphics.Canvas(b)) }
         File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    @Test fun wordsSurviveStorage() { val w = store().words(); assertEquals("وين تلفوني", w[0].text); assertEquals(1.5f, w[0].prints[0][0][12]); store().removeWord(w[0].id); assertEquals(1, Store(ctx).words().size) }
+    @Test fun wordsSurviveStorage() { val w = store().words(); assertEquals("وين تلفوني", w[0].text); val r = store().recordings(w[0].id); assertEquals(9600, r[0].size); assertEquals(kotlin.math.sin(1e-4f) * .5f, r[0][1], 1e-3f); assertTrue(store().words(withPrints = true)[0].prints.isNotEmpty()); store().removeWord(w[0].id); assertEquals(1, Store(ctx).words().size) }
     @Test fun ringsAtChosenVolumeThenRestores() {
         val am = ctx.getSystemService(android.media.AudioManager::class.java); val ch = android.media.AudioManager.STREAM_ALARM
         val max = am.getStreamMaxVolume(ch); am.setStreamVolume(ch, 2, 0)
